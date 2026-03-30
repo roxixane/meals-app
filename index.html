@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meals">
+<meta name="theme-color" content="#1a1a18">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Meals — Week of 3/30</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #1a1a18;
+    --bg2: #222220;
+    --bg3: #2a2a27;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0ede8;
+    --muted: #8a887f;
+    --hint: #5a5850;
+    --green: #7ec882;
+    --green-bg: rgba(126,200,130,0.12);
+    --green-border: rgba(126,200,130,0.3);
+    --amber: #e8c97a;
+    --amber-bg: rgba(232,201,122,0.1);
+    --rose: #e8907a;
+    --rose-bg: rgba(232,144,122,0.1);
+    --purple: #b8a4e8;
+    --purple-bg: rgba(184,164,232,0.1);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px; line-height: 1.5; overscroll-behavior: none; }
+
+  .app { display: flex; flex-direction: column; height: 100%; max-width: 430px; margin: 0 auto; }
+
+  /* Header */
+  .header { padding: calc(var(--safe-top) + 18px) 20px 0; flex-shrink: 0; }
+  .header-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
+  .app-title { font-family: 'DM Serif Display', serif; font-size: 28px; color: var(--text); letter-spacing: -0.5px; }
+  .week-label { font-size: 12px; color: var(--muted); font-weight: 300; }
+  .progress-wrap { margin: 12px 0 0; }
+  .progress-track { height: 2px; background: var(--bg3); border-radius: 1px; overflow: hidden; }
+  .progress-fill { height: 2px; background: var(--green); border-radius: 1px; transition: width 0.4s ease; }
+  .progress-label { font-size: 11px; color: var(--hint); margin-top: 5px; }
+
+  /* Day tabs */
+  .tabs-wrap { padding: 16px 20px 0; flex-shrink: 0; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex-shrink: 0; padding: 7px 14px; border-radius: 20px; border: 1px solid var(--border); font-size: 12px; font-weight: 500; color: var(--muted); background: transparent; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .tab.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .tab.complete { border-color: var(--green-border); color: var(--green); background: var(--green-bg); }
+  .tab.active.complete { background: var(--green); color: var(--bg); border-color: var(--green); }
+
+  /* Scroll area */
+  .scroll { flex: 1; overflow-y: auto; padding: 16px 20px calc(var(--safe-bottom) + 24px); scrollbar-width: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  /* Day panel */
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .day-heading { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--text); margin-bottom: 2px; }
+  .day-sub { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+
+  /* Section cards */
+  .section { border: 1px solid var(--border); border-radius: 16px; margin-bottom: 10px; overflow: hidden; background: var(--bg2); }
+  .sec-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; user-select: none; transition: background 0.1s; }
+  .sec-head:active { background: var(--bg3); }
+  .sec-dot { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .dot-meal { background: var(--green-bg); }
+  .dot-prep { background: var(--purple-bg); }
+  .dot-rec  { background: var(--rose-bg); }
+  .dot-shop { background: var(--amber-bg); }
+  .sec-info { flex: 1; }
+  .sec-title { font-size: 14px; font-weight: 500; color: var(--text); }
+  .sec-sub { font-size: 11px; color: var(--hint); }
+  .sec-arrow { font-size: 13px; color: var(--hint); transition: transform 0.2s; }
+  .sec-arrow.open { transform: rotate(90deg); }
+  .sec-body { display: none; border-top: 1px solid var(--border); }
+  .sec-body.open { display: block; }
+
+  /* Meal rows */
+  .meal-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer; transition: opacity 0.15s; }
+  .meal-row:last-child { border-bottom: none; }
+  .meal-row.done { opacity: 0.38; }
+  .meal-cb { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--hint); flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .meal-cb.on { background: var(--green); border-color: var(--green); }
+  .meal-cb.on::after { content: ''; display: block; width: 6px; height: 4px; border-left: 1.5px solid var(--bg); border-bottom: 1.5px solid var(--bg); transform: rotate(-45deg) translateY(-1px); }
+  .meal-body { flex: 1; }
+  .meal-slot { font-size: 10px; font-weight: 500; color: var(--hint); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; }
+  .meal-name { font-size: 14px; color: var(--text); line-height: 1.35; }
+  .meal-cal { font-size: 11px; color: var(--hint); margin-top: 3px; }
+  .meal-note { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+  .badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 6px; font-weight: 500; margin-left: 6px; vertical-align: middle; }
+  .b-prep { background: var(--purple-bg); color: var(--purple); }
+  .b-out  { background: var(--rose-bg); color: var(--rose); }
+  .b-light { background: var(--green-bg); color: var(--green); }
+
+  /* Checklist items */
+  .ci { display: flex; align-items: flex-start; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--border); cursor: pointer; transition: opacity 0.15s; }
+  .ci:last-child { border-bottom: none; }
+  .ci.done { opacity: 0.38; }
+  .ci-cb { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid var(--hint); flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .ci-cb.on { background: var(--green); border-color: var(--green); }
+  .ci-cb.on::after { content: ''; display: block; width: 5px; height: 3px; border-left: 1.5px solid var(--bg); border-bottom: 1.5px solid var(--bg); transform: rotate(-45deg) translateY(-1px); }
+  .ci-text { font-size: 13px; color: var(--text); line-height: 1.4; }
+
+  /* Recipes */
+  .recipe-item { border-bottom: 1px solid var(--border); }
+  .recipe-item:last-child { border-bottom: none; }
+  .recipe-toggle { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; cursor: pointer; }
+  .recipe-toggle:active { background: var(--bg3); }
+  .recipe-name { font-size: 13px; font-weight: 500; color: var(--text); }
+  .recipe-meta { font-size: 11px; color: var(--hint); margin-top: 2px; }
+  .recipe-chev { font-size: 13px; color: var(--hint); transition: transform 0.2s; flex-shrink: 0; }
+  .recipe-chev.open { transform: rotate(90deg); }
+  .recipe-body { display: none; padding: 0 16px 14px; }
+  .recipe-body.open { display: block; }
+  .r-label { font-size: 10px; font-weight: 500; color: var(--hint); text-transform: uppercase; letter-spacing: 0.06em; margin: 10px 0 6px; }
+  .r-list { padding-left: 16px; }
+  .r-list li { font-size: 12px; color: var(--muted); line-height: 1.7; }
+
+  /* Shop */
+  .shop-cat { font-size: 10px; font-weight: 500; color: var(--hint); text-transform: uppercase; letter-spacing: 0.06em; padding: 12px 16px 4px; }
+  .shop-divider { height: 1px; background: var(--border); margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-top">
+      <div class="app-title">Meals</div>
+      <div class="week-label">Week of 3/30</div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="pfill" style="width:0%"></div></div>
+      <div class="progress-label" id="plabel">0 meals checked off</div>
+    </div>
+  </div>
+
+  <div class="tabs-wrap">
+    <div class="tabs" id="tabs"></div>
+  </div>
+
+  <div class="scroll" id="panels"></div>
+</div>
+
+<script>
+const STORAGE_KEY = 'meals-w1-state';
+
+const DAYS = [
+  { id:'s329', label:'Sun 3/29', sub:'Prep day',
+    meals:[
+      {slot:'Dinner',name:'Miso soup + edamame + brown rice',cal:'~380 kcal',note:'1 miso packet · ½ cup frozen edamame 3 min microwave · ½ cup rice · sesame oil + seeds'},
+      {slot:'After dinner',name:'Dark chocolate',cal:'~80 kcal',note:'2 squares'}
+    ],
+    prep:['Batch overnight oats × 2 jars (Mon + Tue)','Batch chia pudding × 2 jars (Wed + Thu)','Cook quinoa grain bowl × 4 portions','Hard-boil 6 eggs for protein salad','Wash + chop: beets, fennel, cucumber, apple','Assemble protein salad × 4 containers (dressing separate)'],
+    recipes:['overnight-oats','chia-pudding','grain-bowl','protein-salad']
+  },
+  { id:'m330', label:'Mon 3/30', sub:'PT at 6PM',
+    meals:[
+      {slot:'Breakfast',name:'Fresh oatmeal + fruit',cal:'~425 kcal',note:'¼ cup oats, AG1, protein powder, psyllium, walnuts, goji berries, fresh fruit + single shot oat milk cap'},
+      {slot:'Lunch',name:'Custom miso glazed salmon — Sweetgreen NoMad',cal:'~545 kcal',note:'Added: lime squeeze, wild rice, raw carrots, EVOO, tomatoes. Removed: white rice, cucumbers, spicy cashew, crispy onions. Dressing on the side.'},
+      {slot:'Workday drink',name:'Coconut matcha + one treat',cal:'~160 kcal',note:'Cha Cha Matcha + pick one: Lindt / Belvita / HAKAN'},
+      {slot:'Pre-dinner',name:'Banana or macro bar',cal:'~120 kcal',note:'Around 5PM before PT'},
+      {slot:'Dinner',name:'Crispy tofu rice bowl with ginger-soy sauce',cal:'~500 kcal',note:'Pick up: tofu + microwave rice pouch. You have everything else at home. ~25 min.',badge:null},
+      {slot:'After dinner',name:'Dark chocolate',cal:'~80 kcal',note:'2 squares'}
+    ],
+    recipes:['tofu-rice-bowl']
+  },
+  { id:'t331', label:'Tue 3/31', sub:'PT + event evening',
+    meals:[
+      {slot:'Breakfast',name:'Overnight oats',cal:'~340 kcal',note:'Second jar from Sunday',badge:'prep'},
+      {slot:'Lunch',name:'Sweetgreen: tofu + quinoa, EVOO light',cal:'~470 kcal'},
+      {slot:'Workday drink',name:'Coconut matcha + one treat',cal:'~160 kcal'},
+      {slot:'Dinner (bring to office)',name:'Protein salad box',cal:'~460 kcal',note:'Pack dressing separately. Eat between PT and event.',badge:'prep'}
+    ],
+    recipes:['protein-salad']
+  },
+  { id:'w401', label:'Wed 4/1', sub:'Electrolysis 7PM',
+    meals:[
+      {slot:'Breakfast',name:'Coconut chia pudding',cal:'~320 kcal',note:'Jar 1 — top with mango or berries',badge:'prep'},
+      {slot:'Lunch',name:'Quinoa grain bowl',cal:'~480 kcal',note:'Portion 3 from Sunday prep',badge:'prep'},
+      {slot:'Workday drink',name:'Coconut matcha + one treat',cal:'~160 kcal'},
+      {slot:'Pre-dinner',name:'Banana',cal:'~100 kcal'},
+      {slot:'Dinner',name:'Cod en papillote + asparagus + potatoes',cal:'~520 kcal',note:'Home ~8PM. Oven does the work — 25 min hands-off.'},
+      {slot:'After dinner',name:'Banana bark or dark chocolate',cal:'~120 kcal'}
+    ],
+    recipes:['cod-papillote']
+  },
+  { id:'th403', label:'Thu 4/3', sub:'Free evening',
+    meals:[
+      {slot:'Breakfast',name:'Coconut chia pudding',cal:'~320 kcal',note:'Jar 2 from Sunday',badge:'prep'},
+      {slot:'Lunch',name:'Parm — office provided',cal:'~500 kcal',note:'Enjoy it. Skip bread basket.'},
+      {slot:'Workday drink',name:'Coconut matcha + one treat',cal:'~160 kcal'},
+      {slot:'Dinner',name:'Tofu stir-fry with soba, bok choy + edamame',cal:'~540 kcal'},
+      {slot:'After dinner',name:'Dark chocolate or banana bark',cal:'~120 kcal'}
+    ],
+    recipes:['tofu-stir-fry']
+  },
+  { id:'f404', label:'Fri 4/4', sub:'Date night',
+    meals:[
+      {slot:'Breakfast',name:'Overnight oats',cal:'~340 kcal',note:'Fresh batch prepped Thursday night',badge:'prep'},
+      {slot:'Lunch',name:'Quinoa grain bowl or Sweetgreen',cal:'~480 kcal'},
+      {slot:'Workday drink',name:'Coconut matcha + one treat',cal:'~160 kcal',note:'Friday treat — you pick'},
+      {slot:'Pre-dinner',name:'Banana',cal:'~100 kcal'},
+      {slot:'Dinner',name:'Going out — date night',cal:'~650 kcal',note:'~600–800 kcal budget, skip bread unless hungry, share dessert.',badge:'out'},
+      {slot:'Alt: cook in',name:'Seared tuna + sesame cucumber noodle salad',cal:'~520 kcal',note:'Impressive, 20 min.'}
+    ],
+    recipes:['seared-tuna']
+  },
+  { id:'sa405', label:'Sat 4/5', sub:'Free day',
+    meals:[
+      {slot:'Brunch',name:'Coffee + chocolate croissant',cal:'~480 kcal',note:'Your ritual — keep it'},
+      {slot:'Lunch',name:'Light salad or fridge leftovers',cal:'~380 kcal'},
+      {slot:'Afternoon',name:'Matcha + one treat',cal:'~160 kcal'},
+      {slot:'Dinner',name:'Chickpea pasta + roasted aubergine',cal:'~560 kcal'},
+      {slot:'After dinner',name:'Dark chocolate',cal:'~120 kcal'}
+    ],
+    recipes:['chickpea-pasta']
+  },
+  { id:'su406', label:'Sun 4/6', sub:'Easter brunch',
+    meals:[
+      {slot:'Brunch',name:'Easter brunch with friends',cal:'—',note:'Enjoy it',badge:'out'},
+      {slot:'Dinner',name:'Light pantry dinner',cal:'~380 kcal',note:'Miso soup + edamame + whatever you have.',badge:'light'}
+    ],
+    prep:['Batch overnight oats × 2 jars for week 2 (if energy allows)','Batch chia pudding × 2 jars for week 2 (optional)'],
+    shopping:true
+  }
+];
+
+const RECIPES = {
+  'overnight-oats':{name:'Overnight oats',meta:'5 min · no cook · 1 jar · ~340 kcal',
+    ing:['⅓ cup rolled oats','1 scoop Epic Plant Protein vanilla','1 scoop psyllium husk','1 scoop chia/flax mix','⅓ cup frozen berries','1 scoop AG1 + 1 scoop creatine','Oat milk or water to just cover'],
+    steps:['Add all dry ingredients to a jar','Add frozen berries','Pour liquid to just cover','Seal and refrigerate overnight','Stir in morning — cold or microwave 60 sec']},
+  'chia-pudding':{name:'Coconut chia pudding',meta:'5 min · no cook · 2 jars · ~320 kcal each',
+    ing:['6 tbsp chia seeds','400ml full-fat coconut milk','1 tsp honey · ½ tsp vanilla · pinch salt','Toppings: frozen mango or berries + honey'],
+    steps:['Whisk all ingredients together','Pour into 2 jars','Refrigerate overnight — stir after 30 min','Top with mango or berries + honey']},
+  'grain-bowl':{name:'Quinoa sweet potato grain bowl',meta:'10 min prep · 25 min cook · 4 portions · ~480 kcal',
+    ing:['1.5 cups dry quinoa','2 sweet potatoes, cubed','1 can chickpeas, drained','2 cups cherry tomatoes · 1 cucumber diced','Large handful parsley','½ cup frozen peas or corn, thawed','3 tbsp olive oil · 2 lemons juiced','Salt, pepper, cumin, paprika'],
+    steps:['Preheat 425°F. Toss sweet potato in 1 tbsp oil + cumin + paprika + salt. Roast 20–25 min.','Rinse quinoa, simmer in 3 cups water 15 min. Fluff and cool.','Toss chickpeas in ½ tbsp oil + paprika + salt. Roast last 15 min.','Combine everything. Dress with oil + lemon + salt + pepper.','Divide into 4 containers. Keeps 4–5 days.']},
+  'protein-salad':{name:'Protein salad: apple, fennel + egg',meta:'15 min · no cook · 4 portions · ~460 kcal',
+    ing:['200g mixed greens','6 hard-boiled eggs, halved','2 cooked beets, cubed','1 fennel bulb + 2 apples, thinly sliced','Large handful walnuts · 60g feta crumbled','Dressing: 4 tbsp EVOO · 2 tbsp lemon · 1 tsp Dijon · salt + pepper'],
+    steps:['Hard-boil eggs: cold water → boil → 9 min → ice bath → peel','Slice fennel + apple. Keep apple in lemon water.','Divide greens into 4 containers. Add all toppings.','Pack dressing separately — dress when eating.']},
+  'tofu-rice-bowl':{name:'Crispy tofu rice bowl',meta:'5 min prep · 20 min cook · 1 serving · ~500 kcal',
+    ing:['1 block extra firm tofu, pressed + cubed','1 microwave rice pouch','½ cup frozen edamame, thawed','Any veg you have: frozen peas, corn, or leftover roasted veg','Sauce: 2 tbsp soy · 1 tbsp sesame oil · 1 tbsp rice vinegar · 1 tsp ginger · 1 tsp honey · 1 garlic clove minced','Sesame seeds + chilli flakes'],
+    steps:['Press tofu between paper towels 5 min. Cut into cubes.','Mix all sauce ingredients in a small bowl.','Heat pan on high with neutral oil. Add tofu — don\'t touch it for 3–4 min until golden and crispy on one side. Flip, repeat. Remove.','In same pan, add edamame + any veg. Stir-fry 2 min.','Microwave rice pouch 90 sec.','Add tofu back to pan with veg. Pour sauce over and toss 1 min.','Serve over rice. Top with sesame seeds + chilli flakes.']},
+  'miso-salmon':{name:'Miso-glazed salmon + roasted carrots',meta:'5 min prep · 15 min cook · 1 serving · ~550 kcal',
+    ing:['1 salmon fillet (5–6oz)','1 tbsp white miso · 1 tbsp soy · 1 tsp sesame oil · 1 tsp honey','3–4 carrots halved · 1 tbsp olive oil','1 microwave rice pouch'],
+    steps:['Preheat 400°F. Mix miso + soy + sesame oil + honey into glaze.','Toss carrots in oil + salt. Roast 10 min.','Push carrots aside. Add salmon. Spoon glaze over. Roast 10–12 min.','Microwave rice 90 sec. Plate and drizzle remaining glaze.']},
+  'cod-papillote':{name:'Cod en papillote',meta:'5 min prep · 20 min cook · 1 serving · ~520 kcal',
+    ing:['1 cod fillet (5–6oz)','Handful cherry tomatoes halved','1 tbsp capers · 2 lemon slices','1 tsp olive oil · thyme · salt + pepper · parchment paper'],
+    steps:['Preheat 400°F.','Lay parchment on tray. Place cod in center.','Top with tomatoes, capers, lemon, thyme, oil, salt + pepper.','Fold and crimp edges to seal tightly.','Bake 18–20 min. Steam inside — open carefully.','Serve with microwaved asparagus (3 min) + roasted potatoes.']},
+  'tofu-stir-fry':{name:'Tofu stir-fry with soba + bok choy',meta:'10 min prep · 15 min cook · 2 servings · ~540 kcal',
+    ing:['1 block extra firm tofu, pressed + cubed','100g soba noodles','2 heads bok choy halved · 1 cup frozen edamame thawed','Sauce: 2 tbsp soy · 1 tbsp sesame oil · 1 tbsp rice vinegar · 1 tsp ginger · 1 tsp honey · 1 garlic clove minced','Sesame seeds + chilli flakes'],
+    steps:['Press tofu 5 min. Cube.','Mix all sauce ingredients.','High heat, add oil. Cook tofu 3–4 min per side until golden. Remove.','Stir-fry bok choy 2–3 min. Add edamame 1 min.','Cook soba ~4 min. Drain and rinse cold.','Return everything to pan. Pour sauce. Toss. Top with sesame + chilli.']},
+  'seared-tuna':{name:'Seared tuna + sesame cucumber noodle salad',meta:'10 min prep · 5 min cook · 2 servings · ~520 kcal',
+    ing:['2 tuna steaks (5oz each)','150g rice noodles · 1 cucumber peeled into ribbons','Dressing: 2 tbsp soy · 1 tbsp sesame oil · 1 tbsp rice vinegar · 1 tsp honey · 1 tsp ginger','Sesame seeds + chilli flakes'],
+    steps:['Soak noodles in boiling water 3–4 min. Drain cold.','Mix dressing. Toss noodles + cucumber. Plate.','Pat tuna dry, season.','Very high heat. Sear 1.5–2 min per side — pink inside.','Slice over salad. Scatter sesame seeds + chilli.']},
+  'chickpea-pasta':{name:'Chickpea pasta with roasted aubergine',meta:'5 min prep · 30 min cook · 2 servings · ~560 kcal',
+    ing:['200g chickpea pasta · 1 aubergine cubed','1 cup cherry tomatoes · 2 cloves garlic sliced','400g can crushed tomatoes · 1 tbsp olive oil','Oregano · chilli flakes · salt + pepper','Parmesan or nutritional yeast'],
+    steps:['Preheat 425°F. Roast aubergine + cherry tomatoes in oil + salt 20–25 min.','Sauté garlic 1 min. Add crushed tomatoes, oregano, chilli. Simmer 10 min.','Cook pasta. Reserve 1 cup pasta water.','Add roasted veg + pasta + splash pasta water. Toss. Serve with parmesan.']}
+};
+
+const SHOP = [
+  {cat:'Produce',items:['Bok choy (2 heads)','Cherry tomatoes (2 punnets)','Cucumber (2)','Fennel (1 bulb)','Lemons (4–5)','Aubergine (1)','Fresh ginger or paste','Garlic (1 bulb)','Parsley (1 bunch)'],skip:false},
+  {cat:'Protein + refrigerated',items:['Salmon × 1 (buy Mon on way home)','Tuna steaks × 2 (buy Thu or Fri)','Cod fillet × 1 (buy Sun or Wed)','Extra firm tofu × 1 block','Eggs × 6','Feta (small block)'],skip:false},
+  {cat:'Dry + pantry',items:['Soba noodles','Rice noodles','Chickpea pasta','Quinoa (1 bag)','Microwave rice pouches × 2–3','White miso paste','Soy sauce','Rice vinegar','Sesame oil','Coconut milk (1 can, 400ml)','Chia seeds','Honey','Capers','Crushed tomatoes (1 can)','Chickpeas (1 can)'],skip:false},
+  {cat:'Frozen — check if you have',items:['Edamame (1 bag)','Mango chunks'],skip:false},
+  {cat:'Snacks + drinks',items:['Dark chocolate bar','Lindt balls or treat','Macro bars × a few'],skip:false},
+  {cat:'Already in fridge/freezer',items:['Sweet potatoes','Potatoes','Carrots','Apples','Frozen asparagus','Frozen peas + corn','Frozen veggie burgers','Frozen berries','Oat milk'],skip:true}
+];
+
+let state = {};
+
+function loadState() {
+  try { state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch(e) { state = {}; }
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+}
+
+function toggleItem(id) {
+  state[id] = !state[id];
+  saveState();
+  const cb = document.getElementById('cb-' + id);
+  const row = document.getElementById('row-' + id);
+  if (cb) cb.classList.toggle('on', state[id]);
+  if (row) row.classList.toggle('done', state[id]);
+  updateProgress();
+}
+
+function toggleSection(secId) {
+  const body = document.getElementById('sb-' + secId);
+  const arrow = document.getElementById('sa-' + secId);
+  if (!body) return;
+  const open = body.classList.toggle('open');
+  if (arrow) arrow.classList.toggle('open', open);
+  state['sec-' + secId] = open;
+  saveState();
+}
+
+function toggleRecipe(rid) {
+  const body = document.getElementById('rb-' + rid);
+  const chev = document.getElementById('rc-' + rid);
+  if (!body) return;
+  const open = body.classList.toggle('open');
+  if (chev) chev.classList.toggle('open', open);
+  state['rec-' + rid] = open;
+  saveState();
+}
+
+function updateProgress() {
+  const all = document.querySelectorAll('[data-meal-cb]');
+  const done = Array.from(all).filter(el => el.classList.contains('on')).length;
+  const pct = all.length ? Math.round(done / all.length * 100) : 0;
+  const fill = document.getElementById('pfill');
+  const label = document.getElementById('plabel');
+  if (fill) fill.style.width = pct + '%';
+  if (label) label.textContent = done === 0 ? 'Let\'s get this week started' : done === all.length ? 'Week complete!' : `${done} of ${all.length} meals checked off`;
+  DAYS.forEach(d => {
+    const dayMeals = document.querySelectorAll(`[data-meal-cb][data-day="${d.id}"]`);
+    const dayDone = Array.from(dayMeals).filter(el => el.classList.contains('on')).length;
+    const tab = document.querySelector(`[data-tab="${d.id}"]`);
+    if (!tab) return;
+    if (dayMeals.length > 0 && dayDone === dayMeals.length) tab.classList.add('complete');
+    else tab.classList.remove('complete');
+  });
+}
+
+function switchDay(id) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + id));
+  state['activeDay'] = id;
+  saveState();
+}
+
+function mkCb(id, type, dayId) {
+  return `<div class="meal-cb${state[id] ? ' on' : ''}" id="cb-${id}" ${dayId ? `data-meal-cb data-day="${dayId}"` : ''}></div>`;
+}
+
+function mkMeals(day) {
+  if (!day.meals) return '';
+  let rows = day.meals.map((m, i) => {
+    const id = `m-${day.id}-${i}`;
+    const badge = m.badge === 'prep' ? `<span class="badge b-prep">prepped</span>` : m.badge === 'out' ? `<span class="badge b-out">going out</span>` : m.badge === 'light' ? `<span class="badge b-light">light</span>` : '';
+    return `<div class="meal-row${state[id] ? ' done' : ''}" id="row-${id}" onclick="toggleItem('${id}')">
+      ${mkCb(id, 'meal', day.id)}
+      <div class="meal-body">
+        <div class="meal-slot">${m.slot}</div>
+        <div class="meal-name">${m.name}${badge}</div>
+        ${m.cal ? `<div class="meal-cal">${m.cal}</div>` : ''}
+        ${m.note ? `<div class="meal-note">${m.note}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+  const sid = `meals-${day.id}`;
+  const isOpen = state['sec-' + sid] !== false;
+  return `<div class="section">
+    <div class="sec-head" onclick="toggleSection('${sid}')">
+      <div class="sec-dot dot-meal">🥗</div>
+      <div class="sec-info"><div class="sec-title">Meals</div><div class="sec-sub">${day.meals.length} items</div></div>
+      <span class="sec-arrow${isOpen ? ' open' : ''}" id="sa-${sid}">›</span>
+    </div>
+    <div class="sec-body${isOpen ? ' open' : ''}" id="sb-${sid}">${rows}</div>
+  </div>`;
+}
+
+function mkPrep(day) {
+  if (!day.prep) return '';
+  let items = day.prep.map((item, i) => {
+    const id = `p-${day.id}-${i}`;
+    return `<div class="ci${state[id] ? ' done' : ''}" id="row-${id}" onclick="toggleItem('${id}')">
+      <div class="ci-cb${state[id] ? ' on' : ''}" id="cb-${id}"></div>
+      <div class="ci-text">${item}</div>
+    </div>`;
+  }).join('');
+  const sid = `prep-${day.id}`;
+  const isOpen = state['sec-' + sid] !== false;
+  return `<div class="section">
+    <div class="sec-head" onclick="toggleSection('${sid}')">
+      <div class="sec-dot dot-prep">📦</div>
+      <div class="sec-info"><div class="sec-title">Prep checklist</div><div class="sec-sub">${day.prep.length} tasks</div></div>
+      <span class="sec-arrow${isOpen ? ' open' : ''}" id="sa-${sid}">›</span>
+    </div>
+    <div class="sec-body${isOpen ? ' open' : ''}" id="sb-${sid}">${items}</div>
+  </div>`;
+}
+
+function mkRecipes(day) {
+  if (!day.recipes) return '';
+  let items = day.recipes.map(rid => {
+    const r = RECIPES[rid];
+    if (!r) return '';
+    const isOpen = !!state['rec-' + rid];
+    return `<div class="recipe-item">
+      <div class="recipe-toggle" onclick="toggleRecipe('${rid}')">
+        <div><div class="recipe-name">${r.name}</div><div class="recipe-meta">${r.meta}</div></div>
+        <span class="recipe-chev${isOpen ? ' open' : ''}" id="rc-${rid}">›</span>
+      </div>
+      <div class="recipe-body${isOpen ? ' open' : ''}" id="rb-${rid}">
+        <div class="r-label">Ingredients</div>
+        <ul class="r-list">${r.ing.map(x=>`<li>${x}</li>`).join('')}</ul>
+        <div class="r-label">Method</div>
+        <ol class="r-list">${r.steps.map(x=>`<li>${x}</li>`).join('')}</ol>
+      </div>
+    </div>`;
+  }).join('');
+  const sid = `rec-${day.id}`;
+  const isOpen = !!state['sec-' + sid];
+  return `<div class="section">
+    <div class="sec-head" onclick="toggleSection('${sid}')">
+      <div class="sec-dot dot-rec">📋</div>
+      <div class="sec-info"><div class="sec-title">Recipes</div><div class="sec-sub">${day.recipes.length} recipe${day.recipes.length > 1 ? 's' : ''}</div></div>
+      <span class="sec-arrow${isOpen ? ' open' : ''}" id="sa-${sid}">›</span>
+    </div>
+    <div class="sec-body${isOpen ? ' open' : ''}" id="sb-${sid}">${items}</div>
+  </div>`;
+}
+
+function mkShop() {
+  let html = '';
+  SHOP.forEach((g, gi) => {
+    html += `<div class="shop-cat">${g.cat}</div>`;
+    html += g.items.map((item, i) => {
+      const id = `sh-${gi}-${i}`;
+      if (g.skip && state[id] === undefined) state[id] = true;
+      const done = !!state[id];
+      return `<div class="ci${done ? ' done' : ''}" id="row-${id}" onclick="toggleItem('${id}')">
+        <div class="ci-cb${done ? ' on' : ''}" id="cb-${id}"></div>
+        <div class="ci-text" style="${g.skip ? 'color:var(--hint)' : ''}">${item}</div>
+      </div>`;
+    }).join('');
+    if (gi < SHOP.length - 1) html += '<div class="shop-divider"></div>';
+  });
+  const sid = 'shop-su406';
+  const isOpen = !!state['sec-' + sid];
+  return `<div class="section">
+    <div class="sec-head" onclick="toggleSection('${sid}')">
+      <div class="sec-dot dot-shop">🛒</div>
+      <div class="sec-info"><div class="sec-title">Shopping list</div><div class="sec-sub">Tap to check off</div></div>
+      <span class="sec-arrow${isOpen ? ' open' : ''}" id="sa-${sid}">›</span>
+    </div>
+    <div class="sec-body${isOpen ? ' open' : ''}" id="sb-${sid}">${html}</div>
+  </div>`;
+}
+
+function init() {
+  loadState();
+  const tabsEl = document.getElementById('tabs');
+  const panelsEl = document.getElementById('panels');
+  const activeDay = state['activeDay'] || DAYS[0].id;
+
+  DAYS.forEach(day => {
+    const tab = document.createElement('div');
+    tab.className = 'tab' + (day.id === activeDay ? ' active' : '');
+    tab.dataset.tab = day.id;
+    tab.textContent = day.label;
+    tab.onclick = () => switchDay(day.id);
+    tabsEl.appendChild(tab);
+
+    const panel = document.createElement('div');
+    panel.className = 'panel' + (day.id === activeDay ? ' active' : '');
+    panel.id = 'panel-' + day.id;
+    panel.innerHTML = `<div class="day-heading">${day.label}</div><div class="day-sub">${day.sub}</div>`
+      + mkMeals(day) + mkPrep(day) + mkRecipes(day) + (day.shopping ? mkShop() : '');
+    panelsEl.appendChild(panel);
+  });
+
+  updateProgress();
+}
+
+init();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
